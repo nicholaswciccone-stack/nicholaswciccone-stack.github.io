@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zot Monitor Filter | Nick Ciccone</title>
+<meta name="description" content="A BME 130 team project: a MATLAB filter that uses accelerometer data to find and clean motion noise in sleep ECG. QRS-to-noise ratio went from 6.1 to 13.7.">
+<meta property="og:title" content="Zot Monitor Filter | Nick Ciccone">
+<meta property="og:description" content="Accelerometer-guided motion artifact filtering for sleep ECG. QRS-to-noise ratio 6.1 to 13.7, 99.9% of beats kept.">
+<meta property="og:image" content="https://nicholaswciccone-stack.github.io/img/og.jpg">
+<meta property="og:url" content="https://nicholaswciccone-stack.github.io/zot/">
+<meta property="og:type" content="article">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="preload" href="../fonts/ibm-plex-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <a class="site-name" href="../">Nick Ciccone</a>
+  <nav class="site-nav" aria-label="Main">
+    <a href="../#projects" aria-current="page">Projects</a>
+    <a href="../about/">About</a>
+    <a href="../resume/">Resume</a>
+  </nav>
+</header>
+
+<main id="main">
+  <header class="page-head">
+  <p class="back"><a href="../#projects">All projects</a></p>
+  <h1>Zot Monitor Filter</h1>
+  <p class="lead">A MATLAB filter that uses accelerometer data to find the parts of a sleep ECG that are messed up by movement, and cleans only those parts. It was our team's final project for BME 130.</p>
+  </header>
+
+  <div class="facts">
+    <dl>
+      <dt>Problem</dt>
+      <dd>When someone rolls over in their sleep, a wearable ECG picks up motion noise that can look like heartbeats or hide real ones.</dd>
+      <dt>My role</dt>
+      <dd>Researched motion-artifact filtering, analyzed the results, and proposed a fix for the P and T waves the filter was losing. The MATLAB code was written as a team.</dd>
+      <dt>Team</dt>
+      <dd>BME 130 (Biomedical Signals and Systems), team of 6, Fall 2026</dd>
+      <dt>Tools</dt>
+      <dd>MATLAB (Signal Processing Toolbox), robust z-scores, cross-correlation, median and Butterworth filters</dd>
+      <dt>Data</dt>
+      <dd>Sleep recordings from the PhysioNet DREAMT dataset (ECG plus a 3-axis accelerometer)</dd>
+      <dt>Result</dt>
+      <dd>QRS-to-noise ratio 6.1 to 13.7 in the flagged regions. Implausible beats 20 to 9. 99.9% of beats kept.</dd>
+    </dl>
+  </div>
+
+  <figure class="wide">
+    <img src="../img/zot-four-panel.webp" width="1634" height="995" loading="eager" alt="Four stacked plots over the same stretch of a sleep recording: the original ECG, the filtered ECG, the time-aligned accelerometer signal, and the disturbance scores. Flagged regions are shaded in orange.">
+    <figcaption><b>Fig. 1.</b> The script's output. From top: original ECG, filtered ECG, time-aligned accelerometer, and disturbance scores. Shaded regions were flagged and filtered. Everything else was left alone.</figcaption>
+  </figure>
+
+  <h2>The problem</h2>
+  <p>Heart rate algorithms on noisy sleep ECG count beats that aren't there, or report heart rates that aren't physically possible. The usual fixes both have a cost. Filtering the whole recording also distorts the clean parts, and throwing out the noisy parts loses data.</p>
+  <p>Our idea was to use the accelerometer as a witness. If the body was moving, that stretch of ECG is suspect, so we filter it, and filter harder the worse it is.</p>
+
+  <h2>How it works</h2>
+  <ol>
+    <li><strong>Score every 1-second window three ways:</strong> ECG amplitude spikes, high-frequency ECG noise (25 to 45 Hz), and accelerometer motion.</li>
+    <li><strong>Put the scores on the same scale</strong> with robust z-scores. They use the median and MAD, so a few huge spikes don't throw off the scale.</li>
+    <li><strong>Line up the two sensors.</strong> The ECG and accelerometer were recorded on different devices, so they can be off by several seconds. The script slides one score series against the other and picks the shift with the highest correlation.</li>
+    <li><strong>Filter in two tiers.</strong> Mild: two median filters in a row to remove baseline wander, then a 40 Hz low-pass. Heavy: the same steps plus a 5 to 25 Hz band-pass. Filtered sections are blended back in with 0.25 s tapers so the edges don't create fake peaks.</li>
+    <li><strong>Compare before and after.</strong> Detect R-peaks in both signals and report beat count, heart rate, implausible beats (below 40 or above 140 BPM), and the QRS-to-noise ratio inside the flagged regions.</li>
+  </ol>
+
+  <h2>Results</h2>
+  <table>
+    <thead>
+      <tr><th scope="col">Measure</th><th scope="col" class="num">Original</th><th scope="col" class="num">Filtered</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>QRS-to-noise ratio (flagged regions)</td><td class="num">6.1</td><td class="num">13.7</td></tr>
+      <tr><td>Implausible beats</td><td class="num">20</td><td class="num">9</td></tr>
+      <tr><td>Detected R-peaks</td><td class="num">25,666</td><td class="num">25,651</td></tr>
+    </tbody>
+  </table>
+  <p>The QRS-to-noise ratio more than doubled, and implausible beats dropped by 55%. The beat count barely changed, which is what we wanted: the filter cleaned up noise without deleting real heartbeats.</p>
+
+  <h2>What I found in the analysis</h2>
+  <p>The cleaned signal had clearer, more regular R-peaks. But two problems showed up when I looked closely at the heavily filtered sections:</p>
+  <ul>
+    <li><strong>The P and T waves were gone.</strong> The 5 to 25 Hz band-pass keeps the sharp QRS complex but cuts the slower P and T waves. Only the main R wave was clearly visible.</li>
+    <li><strong>Some big noise bursts survived,</strong> and the R-peaks in those sections shrank to about 250 µV, compared with about 350 µV in clean sections.</li>
+  </ul>
+
+  <h2>The fix I proposed</h2>
+  <p>Find each true R-peak first and set it aside. Then filter what's left with a wider band-pass that keeps the slow P and T waves. Then add the R-peaks back. That should keep both the timing and the shape of each beat. We didn't build it as part of the class project, so it's the first thing I'd try next.</p>
+
+  <h2>Limitations</h2>
+  <ul>
+    <li>We only tested sleep recordings. Walking or exercise would cause much stronger motion artifacts.</li>
+    <li>The script includes a rhythm-based beat picker, but the main script never calls it.</li>
+  </ul>
+
+  <h2>What I learned</h2>
+  <ul>
+    <li>Using a second sensor as a reference for signal quality is a useful idea. The same trick could work for PPG, like my <a href="../ppg/">heart rate monitor</a>, or for EEG.</li>
+    <li>Robust statistics (median and MAD) matter when your data has huge outliers.</li>
+    <li>Every filter is a tradeoff. The band-pass that rescued the QRS also wiped out the P and T waves.</li>
+  </ul>
+
+  <h2>Code and credits</h2>
+  <p>The script, the figure, and setup steps are on GitHub: <a href="https://github.com/nicholaswciccone-stack/zot-monitor-filter">zot-monitor-filter</a>. The team's main repo is <a href="https://github.com/JeremyCortezz/Zot-Monitor-Filter">JeremyCortezz/Zot-Monitor-Filter</a>. No patient data is included, because DREAMT is a restricted-access dataset.</p>
+  <p class="muted">Team: Jeremy Cortez, Nami Ducatt, Samantha Guardado, Nick Ciccone, Michael Henning, and MarcAnthony Paolieri. BME 130, UC Irvine, Fall 2026. Data: Wang, K., et al. DREAMT: Dataset for Real-time sleep stage EstimAtion using Multisensor wearable Technology (v2.2.0). PhysioNet (2026). <a href="https://doi.org/10.13026/3f7y-2d80">doi.org/10.13026/3f7y-2d80</a></p>
+
+  <p class="back"><a href="../ppg/">Previous project: PPG Heart Rate Monitor</a></p>
+</main>
+
+<footer class="site-footer">
+  <ul>
+    <li><a href="mailto:nciccone@uci.edu">nciccone@uci.edu</a></li>
+    <li><a href="https://github.com/nicholaswciccone-stack">GitHub</a></li>
+    <li><a href="https://www.linkedin.com/in/nicholas-w-ciccone">LinkedIn</a></li>
+    <li><a href="../resume.pdf">Resume (PDF)</a></li>
+  </ul>
+  <p>Nick Ciccone · Irvine, California · Updated December 2026</p>
+</footer>
+</body>
+</html>

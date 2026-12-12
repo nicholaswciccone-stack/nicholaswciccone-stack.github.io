@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wearable PPG Heart Rate Monitor | Nick Ciccone</title>
+<meta name="description" content="A finger-clip heart rate monitor built from a red LED, a photoresistor in a Wheatstone bridge, and an ESP32, with live MATLAB filtering. 2.79% mean error against a Garmin watch.">
+<meta property="og:title" content="Wearable PPG Heart Rate Monitor | Nick Ciccone">
+<meta property="og:description" content="ESP32 and photoresistor pulse sensor with live MATLAB filtering. 2.79% mean error against a Garmin watch across 5 people.">
+<meta property="og:image" content="https://nicholaswciccone-stack.github.io/img/og.jpg">
+<meta property="og:url" content="https://nicholaswciccone-stack.github.io/ppg/">
+<meta property="og:type" content="article">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="preload" href="../fonts/ibm-plex-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <a class="site-name" href="../">Nick Ciccone</a>
+  <nav class="site-nav" aria-label="Main">
+    <a href="../#projects" aria-current="page">Projects</a>
+    <a href="../about/">About</a>
+    <a href="../resume/">Resume</a>
+  </nav>
+</header>
+
+<main id="main">
+  <header class="page-head">
+  <p class="back"><a href="../#projects">All projects</a></p>
+  <h1>Wearable PPG Heart Rate Monitor</h1>
+  <p class="lead">A finger-clip heart rate monitor made from a red LED, a photoresistor, and an ESP32. A MATLAB script filters the signal and shows the heart rate live. On five people, it averaged 2.79% error against a Garmin watch.</p>
+  </header>
+
+  <div class="facts">
+    <dl>
+      <dt>Problem</dt>
+      <dd>Build a pulse sensor from basic parts and get a heart rate you can actually trust.</dd>
+      <dt>My role</dt>
+      <dd>Designed and built the circuit and the Wheatstone bridge, wrote the ESP32 firmware, calibrated the sensor, and helped write the MATLAB script.</dd>
+      <dt>Team</dt>
+      <dd>BME 60A (Data Acquisition), group of 5, Fall 2026</dd>
+      <dt>Tools</dt>
+      <dd>ESP32, C++ in the Arduino IDE, MATLAB (Signal Processing Toolbox), breadboard, 3D printing in PETG</dd>
+      <dt>Result</dt>
+      <dd>2.79% mean error vs. a Garmin Vivoactive 6 across 5 people (best 1.2%, worst 4.6%)</dd>
+    </dl>
+  </div>
+
+  <figure class="video-fig">
+    <video controls muted playsinline preload="none" poster="../img/ppg-demo-poster.webp" width="540" height="622">
+      <source src="../media/ppg-demo.mp4" type="video/mp4">
+      Your browser can't play this video. <a href="../media/ppg-demo.mp4">Download the clip</a>.
+    </video>
+    <figcaption><b>Fig. 1.</b> My turn testing it. Finger in the clip, heart rate updating live in MATLAB. 7 seconds, no sound.</figcaption>
+  </figure>
+
+  <h2>Why we built it</h2>
+  <p>This was Project 3 for BME 60A at UC Irvine. Our group had to build a pulse sensor from an LED, a photoresistor, a few resistors, and an ESP32, and get a believable heart rate out of it. It uses photoplethysmography (PPG), the same idea behind pulse oximeters and smartwatches. Every heartbeat pushes a little more blood into your fingertip, which blocks a little more light.</p>
+  <p>We used a red LED because red and near-infrared light pass through tissue more easily than green, and this is a transmission sensor: the light has to go all the way through the finger to reach the photoresistor.</p>
+
+  <p class="label">Signal chain: red LED → fingertip → photoresistor in a Wheatstone bridge → ESP32 12-bit ADC at 100 Hz → serial → MATLAB filter → BPM</p>
+
+  <h2>The circuit</h2>
+  <p>This was my part. Circuitry is so important when it comes to biomedical signaling and gathering good, clean data. Every later processing step can only work with the signal the circuit gives it, so I wanted the cleanest signal I could get before any filtering.</p>
+
+  <figure>
+    <img src="../img/ppg-schematic.webp" width="1200" height="627" loading="lazy" alt="Circuit schematic. The ESP32 runs on 3.3 V. A 10 kΩ and 10 kΩ voltage divider feeds GPIO 34 (VC). A 10 kΩ resistor and the photoresistor (R4, sensor) feed GPIO 4 (VD). The red LED runs through a 220 Ω resistor.">
+    <figcaption><b>Fig. 2.</b> The schematic I drew. The left side is the reference divider (VC, GPIO 34). The right side is the photoresistor arm (VD, GPIO 4). The LED is on its own 220 Ω branch.</figcaption>
+  </figure>
+
+  <p><strong>Wheatstone bridge.</strong> The photoresistor sits in one arm of a Wheatstone bridge. The bridge measures V<sub>out</sub> = V<sub>C</sub> − V<sub>D</sub>, which subtracts out the big constant light level so the small pulse changes are easier to see.</p>
+  <p><strong>Calibration.</strong> Photoresistors vary a lot from one part to the next, so I measured ours first. I put it in a voltage divider with a 100 kΩ resistor, read the midpoint on the ESP32, and solved R<sub>CdS</sub> = R · V<sub>D</sub> / (V<sub>S</sub> − V<sub>D</sub>). With a finger on it, it read about 16 to 19 kΩ, so the other three arms should have been about 18 kΩ.</p>
+  <p>We only had 10 kΩ resistors, so the bridge didn't balance. With a finger on the sensor it sat at about −0.85 V instead of 0. That offset is constant, so the filter removes it. Although the bridge did not fully balance, it produced a steady, readable signal.</p>
+
+  <figure class="side-fig">
+    <img src="../img/ppg-breadboard.webp" width="1000" height="1150" loading="lazy" alt="Top view of the breadboard: an ESP32 dev board, resistors in a bridge layout, and jumper wires running off to the finger clip.">
+    <figcaption><b>Fig. 3.</b> The finished circuit on the breadboard, with the ESP32 in the middle and the bridge resistors on the right.</figcaption>
+  </figure>
+
+  <p><strong>Firmware.</strong> I wrote the ESP32 code in the Arduino IDE. It reads both sides of the bridge every 10 ms (100 samples a second), subtracts them, and sends the result to MATLAB over serial:</p>
+<pre><code>if (now - lastSample &gt;= 10) {          // 100 samples per second
+  lastSample = now;
+  int photoRaw = analogRead(photoPin);  // photoresistor side (GPIO 4)
+  int rRaw = analogRead(rPin);          // reference side (GPIO 34)
+  int raw = photoRaw - rRaw;            // bridge output
+  Serial.printf("DATA,%lu,%d\n", now, raw);
+}</code></pre>
+
+  <h2>Signal processing in MATLAB</h2>
+  <p>I helped write the MATLAB script that reads the stream and updates the display live. It:</p>
+  <ul>
+    <li>keeps the last 5 seconds in a 500-sample circular buffer</li>
+    <li>band-pass filters it with a 2nd-order Butterworth filter at 0.7 to 3 Hz (about 42 to 180 BPM), using <code>filtfilt</code> so the peaks don't shift in time</li>
+    <li>finds the peaks with <code>findpeaks</code> and turns the time between them into BPM</li>
+    <li>gets a second estimate from the autocorrelation of the same window</li>
+    <li>only accepts a reading if both estimates agree within 10 BPM, there are at least 3 peaks, and the autocorrelation is at least 0.30</li>
+    <li>saves the raw data and the session average to CSV files</li>
+  </ul>
+
+  <figure class="wide">
+    <img src="../img/ppg-live-monitor.webp" width="1400" height="843" loading="lazy" alt="MATLAB window with three plots: the raw bridge signal, the filtered signal with detected peaks marked, and heart rate over time. A green box reads 67.1 BPM, accepted signal, next to a red Stop and Save button.">
+    <figcaption><b>Fig. 4.</b> The live display. Top: raw bridge output. Middle: filtered signal with detected peaks. Bottom: heart rate over time. The green box shows the current reading, 67.1 BPM.</figcaption>
+  </figure>
+
+  <h2>Results</h2>
+  <p>Each person wore our monitor and a Garmin Vivoactive 6 at the same time. We waited until the waveform was steady, then compared the two readings. Across five people, the average error was <strong>2.79%</strong>. The closest reading was 1.2% off (75.9 vs. 75 BPM), and the furthest was 4.6% off.</p>
+
+  <figure>
+    <img src="../img/ppg-autocorrelation.webp" width="1090" height="543" loading="lazy" alt="Plot of the autocorrelation of the filtered signal against time lag from 0 to 5 seconds. Evenly spaced peaks about 0.8 seconds apart slowly shrink, showing a regular rhythm.">
+    <figcaption><b>Fig. 5.</b> Autocorrelation of the filtered signal. The first big peak after zero, near 0.8 s, is one heartbeat period (about 75 BPM). That gives the second BPM estimate. Evenly spaced peaks mean a regular, clean signal.</figcaption>
+  </figure>
+
+  <p>This was five people sitting still, compared against a consumer watch, not a medical device. So 2.79% is a good sign, but it isn't a validation.</p>
+
+  <h2>What didn't work</h2>
+  <ul>
+    <li><strong>The bridge wasn't balanced.</strong> We used 10 kΩ resistors where about 18 kΩ was needed. The filter handled the offset, but a balanced bridge would give a cleaner signal.</li>
+    <li><strong>GPIO 2 broke uploads.</strong> I first wired V<sub>C</sub> to GPIO 2. The code compiled but wouldn't upload, because GPIO 2 is a strapping pin that the ESP32 checks at startup, and the bridge was putting a high voltage on it. Moving it to GPIO 34, an analog input that doesn't affect startup, fixed it.</li>
+    <li><strong>Wrong code on the board.</strong> We ran into an interesting hiccup while filming the final video. The graph suddenly looked terrible. It turned out the ESP32 had been flashed with code for a different circuit that used the same pins. Lesson: check the simple stuff first.</li>
+    <li><strong>Housing print problems.</strong> We 3D printed an open-source finger clip and modified it. The spring rod didn't print, the finger hole was too small, and the wire hole didn't come out. We drilled holes, melted openings with a hot metal chopstick, and held it closed with a hair tie. It worked, but any finger movement still shows up as noise.</li>
+  </ul>
+
+  <figure class="side-fig">
+    <img src="../img/ppg-housing.webp" width="700" height="888" loading="lazy" alt="The opened 3D-printed finger clip in dark gray PETG, held open by two hands, with the red LED in one half and the photoresistor in the other half facing it. Wires run out the side.">
+    <figcaption><b>Fig. 6.</b> The finger clip opened up: red LED on one side, photoresistor on the other. Printed in PETG from an open-source design that we modified. The CAD isn't mine.</figcaption>
+  </figure>
+
+  <h2>What I'd do differently</h2>
+  <ul>
+    <li>Use resistors close to 18 kΩ so the bridge actually balances.</li>
+    <li>Design the housing myself in SolidWorks, sized for real fingers, with slots for the LED and photoresistor and a channel for the wires.</li>
+    <li>Add a hinge and soft padding so the pressure on the finger stays the same.</li>
+    <li>Test on more people, while moving, and against a pulse oximeter instead of a watch.</li>
+  </ul>
+
+  <h2>What I learned</h2>
+  <ul>
+    <li>Hardware choices matter more than filtering. A loose finger or the wrong resistor creates noise you can't fully filter out afterward.</li>
+    <li>Read the pinout before wiring. Strapping pins on the ESP32 can stop it from booting or uploading.</li>
+    <li>A single BPM number can lie. Checking it against a second method and rejecting readings when they disagree made the display much more trustworthy.</li>
+  </ul>
+
+  <h2>Code and credits</h2>
+  <p>The firmware, calibration sketch, MATLAB script, and setup steps are on GitHub: <a href="https://github.com/nicholaswciccone-stack/ppg-heart-rate-monitor">ppg-heart-rate-monitor</a>.</p>
+  <p class="muted">Group 23, BME 60A, UC Irvine (Fall 2026): Nick Ciccone, Margarita Maria Hernandez Huaracha, Rahmah Jaffar, Sofia Gabriela Fajardo Delgado, and Sophie Tsulaia. Sam from our discussion section explained Butterworth filtering and shared the resistance-measuring code the calibration sketch is based on. The housing was adapted from a <a href="https://portfolium.org/entry/pulse-oximeter-solidworks-cad-design">pulse oximeter SolidWorks design on Portfolium</a> by R. Ganesh (2023).</p>
+
+  <p class="back"><a href="../zot/">Next project: Zot Monitor Filter</a></p>
+</main>
+
+<footer class="site-footer">
+  <ul>
+    <li><a href="mailto:nciccone@uci.edu">nciccone@uci.edu</a></li>
+    <li><a href="https://github.com/nicholaswciccone-stack">GitHub</a></li>
+    <li><a href="https://www.linkedin.com/in/nicholas-w-ciccone">LinkedIn</a></li>
+    <li><a href="../resume.pdf">Resume (PDF)</a></li>
+  </ul>
+  <p>Nick Ciccone · Irvine, California · Updated December 2026</p>
+</footer>
+</body>
+</html>
