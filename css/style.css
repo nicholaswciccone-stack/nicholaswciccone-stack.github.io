@@ -164,6 +164,7 @@ td.num, th.num { text-align: right; font-family: var(--mono); font-size: 0.9375r
 .about-top h1 { margin-top: 0; }
 .vb { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.9rem; max-width: var(--wide); margin: 1.5rem 0 2rem; align-items: start; }
 .vb figure { margin: 0; }
+.vb.parts { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 
 /* small screens */
 @media (max-width: 760px) {
